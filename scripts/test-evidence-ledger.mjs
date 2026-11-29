@@ -49,5 +49,7 @@ const restricted={...ledger,sources:ledger.sources.map(x=>x.id==='idsa_sab2026'?
  {...x,url:'https://chatgpt.com/c/private-chat'}:x)};
 assert.throws(()=>checkLedger(restricted,readDocument),/public HTTPS/);
 assert.ok(fs.readFileSync('content/notes/mssa-bacteremia.md','utf8').includes('status: draft'));
-assert.equal(JSON.parse(fs.readFileSync('content/index.json','utf8')).notes.length,2);
+const indexedNotes=JSON.parse(fs.readFileSync('content/index.json','utf8')).notes;
+assert.ok(indexedNotes.includes('content/notes/mssa-bacteremia.md'),'MSSA study note must remain indexed');
+assert.equal(new Set(indexedNotes).size,indexedNotes.length,'Indexed notes must not be duplicated');
 console.log('Evidence ledger passed: 17 anchored claims across 16 chapters, 4 references, version alert, source scope and no medical approval.');
