@@ -31,7 +31,9 @@ export function currentExpectedDate(now){
  return new Date(Date.parse(p.date+'T00:00:00Z')-86400000).toISOString().slice(0,10);
 }
 /**
- * statuses: published, pending_review, unconfirmed, not_due.
+ * statuses: published, pending_review, unconfirmed, not_due, inconsistent.
+ * unconfirmed is a reporting gap, NOT evidence of a technical failure.
+ * inconsistent means a real index/file mismatch and must fail the workflow.
  * "unconfirmed" means the public repo gives no proof of an artifact.
  */
 export function inspectNightly({date,index,files=[],prs=[],now=new Date()}){
@@ -41,8 +43,8 @@ export function inspectNightly({date,index,files=[],prs=[],now=new Date()}){
  const fileSet=new Set(files);
  const listed=index.weekly.includes(target),present=fileSet.has(target);
  if(listed&&present)return {date,status:'published',weekly:target,pr_numbers:[],reason:'Weekly exists in main and is indexed; does not prove full chat coverage or medical verification'};
- if(listed&&!present)return {date,status:'unconfirmed',weekly:target,pr_numbers:[],reason:'Indexed Weekly file is missing from main (broken publish state)'};
- if(!listed&&present)return {date,status:'unconfirmed',weekly:target,pr_numbers:[],reason:'Weekly exists but is not indexed (not visible in notes)'};
+ if(listed&&!present)return {date,status:'inconsistent',weekly:target,pr_numbers:[],reason:'Indexed Weekly file is missing from main (broken publish state)'};
+ if(!listed&&present)return {date,status:'inconsistent',weekly:target,pr_numbers:[],reason:'Weekly exists but is not indexed (not visible in notes)'};
  const matching=prs.filter(p=>p.state==='open'&&Array.isArray(p.files)&&p.files.includes(target))
   .map(p=>p.number).sort((a,b)=>a-b);
  if(matching.length)return {date,status:'pending_review',weekly:target,pr_numbers:matching,
@@ -53,6 +55,12 @@ export function inspectNightly({date,index,files=[],prs=[],now=new Date()}){
   reason:'Nightly 03:00 JST run may still be in progress'};
  return {date,status:'unconfirmed',weekly:target,pr_numbers:[],
   reason:'No indexed Weekly or open review PR: cannot distinguish no study, inaccessible chat, blocked private data, or GitHub write failure'};
+}
+export function auditSeverity(status){
+ if(status==='published')return 'ok';
+ if(['unconfirmed','pending_review','not_due'].includes(status))return 'warning';
+ if(status==='inconsistent')return 'error';
+ throw Error('Unknown ingest audit status: '+status);
 }
 const base='https://api.github.com/repos/';
 async function json(apiPath,token,fetchImpl=fetch){
@@ -97,9 +105,11 @@ if(calledDirectly){
     '| 確認用PR | '+(result.pr_numbers.join(', ')||'なし')+' |\n'+
     '\n'+result.reason+'\n\n**GitHubからはChatGPT会話の取得状況や学習0件を証明できません。**\n');
   }
-  if(result.status==='unconfirmed'){
-   console.error('::error::AST Pocket ingest not confirmed for '+date+' (NOT proof of no learning). Check ChatGPT task outcome and GitHub permissions.');
+  if(auditSeverity(result.status)==='error'){
+   console.error('::error::AST Pocket Weekly index/file mismatch for '+date+'. Repair publishing state before continuing.');
    process.exitCode=1;
+  }else if(result.status==='unconfirmed'){
+   console.log('::warning::AST Pocket learning intake unconfirmed for '+date+' (NOT proof of no learning or a failed update). Check the separate ChatGPT ingestion task.');
   }else if(result.status==='pending_review'){
    console.log('::warning::Daily Weekly is awaiting review and is not yet published.');
   }else if(result.status==='not_due'){
