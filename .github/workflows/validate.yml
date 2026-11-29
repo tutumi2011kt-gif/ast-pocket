@@ -26,6 +26,8 @@ jobs:
         run: node scripts/check-weekly-safety.mjs
       - name: Validate dictionary and Weekly index
         run: node scripts/validate-content.mjs
+      - name: Check November 2026 deduplicated evidence-linked study notes
+        run: node scripts/test-nov2026-learning-notes.mjs
       - name: Validate six-category Weekly auto-organizer
         run: node scripts/organize-weekly.mjs --check
       - name: Test automatic classification and source provenance
