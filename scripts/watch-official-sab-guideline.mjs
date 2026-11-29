@@ -65,6 +65,7 @@ if(process.argv[1]?.endsWith('/watch-official-sab-guideline.mjs')){
   process.exitCode=1;
  }else if(result.status==='unconfirmed'){
   console.error('::warning::Could not establish official publication version; do not infer unchanged.');
-  process.exitCode=1;
+  // Network or publication metadata uncertainty is a warning, not a broken update.
+  // Keep status=unconfirmed in the summary; never report a verified unchanged guideline.
  }
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {isRealDate,currentExpectedDate,jstParts,inspectNightly,getOpenWeeklyPrs,weeklyForDate} from './audit-nightly-ingest.mjs';
+import {isRealDate,currentExpectedDate,jstParts,inspectNightly,getOpenWeeklyPrs,weeklyForDate,auditSeverity} from './audit-nightly-ingest.mjs';
 
 const date='2026-10-18',target=weeklyForDate(date);
 const now=new Date('2026-10-18T20:30:00Z'); // 2026-10-19 05:30 JST
@@ -15,14 +15,19 @@ const local={date,index,files:['content/weekly/2026-10-15.md'],prs:[],now};
 assert.equal(inspectNightly(local).status,'unconfirmed');
 assert.match(inspectNightly(local).reason,/cannot distinguish no study/);
 assert.equal(inspectNightly({...local,date:'2026-10-15'}).status,'published');
-assert.equal(inspectNightly({...local,date:'2026-10-15',files:[]}).status,'unconfirmed');
-assert.equal(inspectNightly({...local,date,files:[target]}).status,'unconfirmed');
+assert.equal(inspectNightly({...local,date:'2026-10-15',files:[]}).status,'inconsistent');
+assert.equal(inspectNightly({...local,date,files:[target]}).status,'inconsistent');
 assert.equal(inspectNightly({...local,date,prs:[{state:'open',number:12,files:[target]}]}).status,'pending_review');
 assert.deepEqual(inspectNightly({...local,date,prs:[{state:'open',number:12,files:[target]}]}).pr_numbers,[12]);
 assert.equal(inspectNightly({...local,date,prs:[{state:'closed',number:12,files:[target]}]}).status,'unconfirmed');
 assert.equal(inspectNightly({...local,date,prs:[{state:'open',number:9,files:['content/notes/example.md']}]}).status,'unconfirmed');
 assert.equal(inspectNightly({...local,date,index:{...index,weekly:[target]},files:[target]}).status,'published');
 assert.equal(inspectNightly({...local,date:'2026-10-19',now:new Date('2026-10-18T18:30:00Z')}).status,'not_due');
+assert.equal(auditSeverity('unconfirmed'),'warning');
+assert.equal(auditSeverity('pending_review'),'warning');
+assert.equal(auditSeverity('inconsistent'),'error');
+assert.equal(auditSeverity('published'),'ok');
+assert.throws(()=>auditSeverity('invalid'),/Unknown ingest audit status/);
 assert.throws(()=>inspectNightly({...local,date:'2026-02-30'}),/Invalid date/);
 assert.throws(()=>inspectNightly({...local,index:null}),/Invalid Weekly index/);
 const requested=[];
