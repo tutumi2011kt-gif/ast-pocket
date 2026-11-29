@@ -28,6 +28,12 @@ jobs:
         run: node scripts/propose-integrations.mjs --write
       - name: Prepare cache-busted iPhone/PWA site version
         run: node scripts/prepare-pages-version.mjs
+      - name: Preflight checks before publishing learning data
+        run: |
+          node scripts/validate-content.mjs
+          node scripts/check-weekly-safety.mjs
+          node scripts/test-evidence-ledger.mjs
+          node scripts/test-app-update.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
